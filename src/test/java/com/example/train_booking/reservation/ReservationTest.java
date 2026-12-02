@@ -1,5 +1,7 @@
 package com.example.train_booking.reservation;
 
+import com.example.train_booking.reservation.domain.Reservation;
+import com.example.train_booking.reservation.domain.ReservationStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
