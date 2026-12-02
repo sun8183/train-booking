@@ -1,4 +1,4 @@
-package com.example.train_booking.reservation;
+package com.example.train_booking.reservation.domain;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
