@@ -1,27 +1,54 @@
 package com.example.train_booking.reservation.domain;
 
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
+@Entity
+@Table(name = "reservation")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Reservation {
 
     private static final int MAX_SEATS = 4;
 
-    private String userId;
-    private Long scheduleId;
-    private List<Long> seatIds;
-    private ReservationStatus status;
-    private LocalDateTime expiresAt;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    private Reservation() {
-    }
+    @Column(name = "user_id", nullable = false)
+    private String userId;
+
+    @Column(name = "schedule_id", nullable = false)
+    private Long scheduleId;
+
+    @ElementCollection
+    @CollectionTable(name = "reservation_seat",
+            joinColumns = @JoinColumn(name = "reservation_id"))
+    @Column(name = "seat_id", nullable = false)
+    @Getter(AccessLevel.NONE)
+    private List<Long> seatIds = new ArrayList<>();
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private ReservationStatus status;
+
+    @Column(name = "expires_at", nullable = false)
+    private LocalDateTime expiresAt;
 
     public static Reservation hold(String userId, Long scheduleId, List<Long> seatIds,
                                    LocalDateTime now, Duration ttl) {
         Objects.requireNonNull(userId, "userId");
         Objects.requireNonNull(scheduleId, "scheduleId");
+        Objects.requireNonNull(seatIds, "seatIds");
         Objects.requireNonNull(now, "now");
         Objects.requireNonNull(ttl, "ttl");
         validateSeatIds(seatIds);
@@ -29,11 +56,12 @@ public class Reservation {
         Reservation reservation = new Reservation();
         reservation.userId = userId;
         reservation.scheduleId = scheduleId;
-        reservation.seatIds = List.copyOf(seatIds);
+        reservation.seatIds = new ArrayList<>(seatIds);   // 방어적 복사
         reservation.status = ReservationStatus.HELD;
         reservation.expiresAt = now.plus(ttl);
         return reservation;
     }
+
 
     public void startPayment(LocalDateTime now) {
         requireCanMoveTo(ReservationStatus.PAYING);
@@ -55,16 +83,16 @@ public class Reservation {
         transitionTo(ReservationStatus.UNKNOWN);
     }
 
+    public void cancelHold() {
+        transitionTo(ReservationStatus.CANCELED);
+    }
+
     public void expire(LocalDateTime now) {
         requireCanMoveTo(ReservationStatus.EXPIRED);
         if (now.isBefore(expiresAt)) {
             throw new IllegalStateException("아직 만료 시각 전입니다");
         }
         this.status = ReservationStatus.EXPIRED;
-    }
-
-    public void cancelHold() {
-        transitionTo(ReservationStatus.CANCELED);
     }
 
     private static void validateSeatIds(List<Long> seatIds) {
@@ -93,23 +121,7 @@ public class Reservation {
         this.status = next;
     }
 
-    public String getUserId() {
-        return userId;
-    }
-
-    public Long getScheduleId() {
-        return scheduleId;
-    }
-
     public List<Long> getSeatIds() {
-        return seatIds;
-    }
-
-    public ReservationStatus getStatus() {
-        return status;
-    }
-
-    public LocalDateTime getExpiresAt() {
-        return expiresAt;
+        return Collections.unmodifiableList(seatIds);
     }
 }
