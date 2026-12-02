@@ -124,4 +124,12 @@ public class Reservation {
     public List<Long> getSeatIds() {
         return Collections.unmodifiableList(seatIds);
     }
+
+    public boolean isHoldingSeats(LocalDateTime now) {
+        return switch (status) {
+            case HELD -> now.isBefore(expiresAt);
+            case PAYING, UNKNOWN, CONFIRMED -> true;
+            case FAILED, EXPIRED, CANCELED -> false;
+        };
+    }
 }
