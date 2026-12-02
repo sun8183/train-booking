@@ -1,19 +1,49 @@
-package com.example.train_booking.seat;
+package com.example.train_booking.seat.domain;
+
+import jakarta.persistence.*;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 
+@Entity
+@Table(
+        name = "seat",
+        uniqueConstraints = @UniqueConstraint(
+                name = "uk_seat_schedule_seat_no",
+                columnNames = {"schedule_id", "seat_no"}
+        )
+)
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Seat {
 
-    private SeatStatus status;
-    private String heldBy;
-    private LocalDateTime holdExpiresAt;
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
 
-    private Seat() {
-    }
+    @Column(name = "schedule_id", nullable = false)
+    private Long scheduleId;
+
+    @Column(name = "seat_no", nullable = false)
+    private String seatNo;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private SeatStatus status;
+
+    @Column(name = "held_by")
+    private String heldBy;
+
+    @Column(name = "hold_expires_at")
+    private LocalDateTime holdExpiresAt;
 
     public static Seat create(Long scheduleId, String seatNo) {
         Seat seat = new Seat();
+        seat.scheduleId = scheduleId;
+        seat.seatNo = seatNo;
         seat.status = SeatStatus.AVAILABLE;
         return seat;
     }
@@ -50,18 +80,5 @@ public class Seat {
         if (status != SeatStatus.HELD || !userId.equals(heldBy)) {
             throw new SeatNotAvailableException("점유자만 처리할 수 있습니다");
         }
-    }
-
-
-    public SeatStatus getStatus() {
-        return status;
-    }
-
-    public String getHeldBy() {
-        return heldBy;
-    }
-
-    public LocalDateTime getHoldExpiresAt() {
-        return holdExpiresAt;
     }
 }
