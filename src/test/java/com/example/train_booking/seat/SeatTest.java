@@ -1,5 +1,8 @@
 package com.example.train_booking.seat;
 
+import com.example.train_booking.seat.domain.Seat;
+import com.example.train_booking.seat.domain.SeatNotAvailableException;
+import com.example.train_booking.seat.domain.SeatStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
