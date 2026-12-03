@@ -1,5 +1,7 @@
 package com.example.train_booking.reservation.application;
 
+import com.example.train_booking.payment.domain.PaymentGateway;
+import com.example.train_booking.payment.domain.PaymentResult;
 import com.example.train_booking.reservation.domain.Reservation;
 import com.example.train_booking.reservation.infra.ReservationRepository;
 import com.example.train_booking.seat.domain.Seat;
@@ -7,13 +9,13 @@ import com.example.train_booking.seat.infra.SeatRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
-@Transactional
 @RequiredArgsConstructor
 public class ReservationService {
     private static final Duration HOLD_TTL = Duration.ofMinutes(5);
@@ -21,7 +23,11 @@ public class ReservationService {
 
     private final SeatRepository seatRepository;
     private final ReservationRepository reservationRepository;
+    private final PaymentGateway paymentGateway;
 
+    private final TransactionTemplate tx;
+
+    @Transactional
     public Reservation hold(String userId, Long scheduleId,
                             List<String> seatNos, LocalDateTime now) {
         // 1. 사용자 보유 좌석 합계 검사 (좌석을 건드리기 전에)
@@ -50,5 +56,36 @@ public class ReservationService {
         List<Long> seatIds = seats.stream().map(Seat::getId).toList();
         Reservation reservation = Reservation.hold(userId, scheduleId, seatIds, now, HOLD_TTL);
         return reservationRepository.save(reservation);
+    }
+
+    public void pay(Long reservationId, String userId, LocalDateTime now){
+        tx.executeWithoutResult(s -> startPayment(reservationId, userId, now));   // TX1: PAYING 커밋
+        PaymentResult result = paymentGateway.pay(reservationId);                 // DB 밖
+        tx.executeWithoutResult(s -> applyResult(reservationId, userId, result)); // TX2
+    }
+
+    private void startPayment(Long reservationId, String userId, LocalDateTime now) {
+        Reservation reservation = find(reservationId);
+        if (!reservation.getUserId().equals(userId)) {
+            throw new IllegalArgumentException("본인 예약이 아닙니다");
+        }
+        reservation.startPayment(now);
+    }
+
+    private void applyResult(Long reservationId, String userId, PaymentResult result) {
+        Reservation reservation = find(reservationId);
+        List<Seat> seats = seatRepository.findAllById(reservation.getSeatIds());
+        if (result == PaymentResult.SUCCESS) {
+            reservation.confirm();
+            seats.forEach(seat -> seat.sell(userId));
+        } else {
+            reservation.fail();
+            seats.forEach(seat -> seat.release(userId));
+        }
+    }
+
+    private Reservation find(Long id) {
+        return reservationRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 예약입니다"));
     }
 }
