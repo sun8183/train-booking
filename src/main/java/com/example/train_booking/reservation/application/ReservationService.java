@@ -1,8 +1,10 @@
 package com.example.train_booking.reservation.application;
 
+import com.example.train_booking.common.error.BusinessException;
 import com.example.train_booking.payment.domain.PaymentGateway;
 import com.example.train_booking.payment.domain.PaymentResult;
 import com.example.train_booking.reservation.domain.Reservation;
+import com.example.train_booking.reservation.domain.ReservationStatus;
 import com.example.train_booking.reservation.infra.ReservationRepository;
 import com.example.train_booking.seat.domain.Seat;
 import com.example.train_booking.seat.infra.SeatRepository;
@@ -14,6 +16,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+
+import static com.example.train_booking.common.error.ErrorCode.*;
 
 @Service
 @RequiredArgsConstructor
@@ -38,15 +42,14 @@ public class ReservationService {
                 .sum();
 
         if (alreadyHeld + seatNos.size() > MAX_SEATS_PER_USER) {
-            throw new IllegalStateException(
-                    "한 운행에서 최대 " + MAX_SEATS_PER_USER + "석까지만 점유할 수 있습니다");
+            throw new BusinessException(SEAT_LIMIT_EXCEEDED, "같은 열차에서는 최대 " + MAX_SEATS_PER_USER + "석까지 예약할 수 있습니다");
         }
 
         // 2. 좌석 조회 (없으면 거부)
         List<Seat> seats = seatNos.stream()
                 .map(seatNo -> seatRepository.findByScheduleIdAndSeatNo(scheduleId, seatNo)
                         .orElseThrow(() ->
-                                new IllegalArgumentException("존재하지 않는 좌석입니다: " + seatNo)))
+                                new BusinessException(SEAT_NOT_FOUND)))
                 .toList();
 
         // 3. 좌석 점유
@@ -58,16 +61,18 @@ public class ReservationService {
         return reservationRepository.save(reservation);
     }
 
-    public void pay(Long reservationId, String userId, LocalDateTime now){
+    public ReservationStatus pay(Long reservationId, String userId, LocalDateTime now){
         tx.executeWithoutResult(s -> startPayment(reservationId, userId, now));   // TX1: PAYING 커밋
         PaymentResult result = paymentGateway.pay(reservationId);                 // DB 밖
         tx.executeWithoutResult(s -> applyResult(reservationId, userId, result)); // TX2
+
+        return result == PaymentResult.SUCCESS ? ReservationStatus.CONFIRMED : ReservationStatus.FAILED;
     }
 
     private void startPayment(Long reservationId, String userId, LocalDateTime now) {
         Reservation reservation = find(reservationId);
         if (!reservation.getUserId().equals(userId)) {
-            throw new IllegalArgumentException("본인 예약이 아닙니다");
+            throw new BusinessException(NOT_RESERVATION_OWNER);
         }
         reservation.startPayment(now);
     }
@@ -86,6 +91,6 @@ public class ReservationService {
 
     private Reservation find(Long id) {
         return reservationRepository.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("존재하지 않는 예약입니다"));
+                .orElseThrow(() -> new BusinessException(RESERVATION_NOT_FOUND));
     }
 }

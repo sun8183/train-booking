@@ -1,6 +1,8 @@
 package com.example.train_booking.reservation;
 
 import com.example.train_booking.TestcontainersConfiguration;
+import com.example.train_booking.common.error.BusinessException;
+import com.example.train_booking.common.error.ErrorCode;
 import com.example.train_booking.payment.domain.PaymentGateway;
 import com.example.train_booking.payment.domain.PaymentResult;
 import com.example.train_booking.reservation.application.ReservationService;
@@ -8,7 +10,6 @@ import com.example.train_booking.reservation.domain.Reservation;
 import com.example.train_booking.reservation.domain.ReservationStatus;
 import com.example.train_booking.reservation.infra.ReservationRepository;
 import com.example.train_booking.seat.domain.Seat;
-import com.example.train_booking.seat.domain.SeatNotAvailableException;
 import com.example.train_booking.seat.domain.SeatStatus;
 import com.example.train_booking.seat.infra.SeatRepository;
 import org.junit.jupiter.api.*;
@@ -87,7 +88,8 @@ public class ReservationServiceIntegrationTest {
 
             // when
             assertThatThrownBy(() -> service.hold("user-1", 1L, List.of("1A", "1B"), now))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_AVAILABLE));
 
             // then: DB에서 다시 읽어서 확인
             Seat first = seatRepository.findByScheduleIdAndSeatNo(1L, "1A").orElseThrow();

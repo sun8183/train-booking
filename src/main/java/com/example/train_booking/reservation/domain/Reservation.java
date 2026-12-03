@@ -1,5 +1,7 @@
 package com.example.train_booking.reservation.domain;
 
+import com.example.train_booking.common.error.BusinessException;
+import com.example.train_booking.common.error.ErrorCode;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -11,6 +13,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
+
+import static com.example.train_booking.common.error.ErrorCode.INVALID_RESERVATION_STATUS;
+import static com.example.train_booking.common.error.ErrorCode.RESERVATION_EXPIRED;
 
 @Entity
 @Table(name = "reservation")
@@ -66,7 +71,7 @@ public class Reservation {
     public void startPayment(LocalDateTime now) {
         requireCanMoveTo(ReservationStatus.PAYING);
         if (!now.isBefore(expiresAt)) {
-            throw new IllegalStateException("점유 시간이 지나 결제를 시작할 수 없습니다");
+            throw new BusinessException(RESERVATION_EXPIRED);
         }
         this.status = ReservationStatus.PAYING;
     }
@@ -90,29 +95,32 @@ public class Reservation {
     public void expire(LocalDateTime now) {
         requireCanMoveTo(ReservationStatus.EXPIRED);
         if (now.isBefore(expiresAt)) {
-            throw new IllegalStateException("아직 만료 시각 전입니다");
+            throw new BusinessException(ErrorCode.INVALID_RESERVATION_STATUS, "아직 결제 가능 시간이 남아 있는 예약입니다");
         }
         this.status = ReservationStatus.EXPIRED;
     }
 
     private static void validateSeatIds(List<Long> seatIds) {
         if (seatIds == null || seatIds.isEmpty()) {
-            throw new IllegalArgumentException("좌석은 1개 이상이어야 합니다");
+            throw new BusinessException(ErrorCode.INVALID_SEAT_REQUEST,
+                    "좌석을 1개 이상 선택해 주세요");
         }
         if (seatIds.stream().anyMatch(Objects::isNull)) {
-            throw new IllegalArgumentException("좌석 ID는 비어 있을 수 없습니다");
+            throw new BusinessException(ErrorCode.INVALID_SEAT_REQUEST);      // 내부 ID라 사용자용 detail 없이 기본 문구
         }
         if (seatIds.size() > MAX_SEATS) {
-            throw new IllegalArgumentException("한 번에 최대 " + MAX_SEATS + "석까지 점유할 수 있습니다");
+            throw new BusinessException(ErrorCode.SEAT_LIMIT_EXCEEDED,
+                    "한 번에 최대 " + MAX_SEATS + "석까지 예약할 수 있습니다");
         }
         if (seatIds.stream().distinct().count() != seatIds.size()) {
-            throw new IllegalArgumentException("같은 좌석을 중복해서 점유할 수 없습니다");
+            throw new BusinessException(ErrorCode.INVALID_SEAT_REQUEST,
+                    "같은 좌석을 중복으로 선택할 수 없습니다");
         }
     }
 
     private void requireCanMoveTo(ReservationStatus next) {
         if (!status.canMoveTo(next)) {
-            throw new IllegalStateException(status + " → " + next + " 전이는 허용되지 않습니다");
+            throw new BusinessException(INVALID_RESERVATION_STATUS);
         }
     }
 

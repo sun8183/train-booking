@@ -1,5 +1,6 @@
 package com.example.train_booking.seat.domain;
 
+import com.example.train_booking.common.error.BusinessException;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -7,6 +8,9 @@ import lombok.NoArgsConstructor;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+
+import static com.example.train_booking.common.error.ErrorCode.SEAT_NOT_AVAILABLE;
+import static com.example.train_booking.common.error.ErrorCode.SEAT_NOT_HELD_BY_USER;
 
 @Entity
 @Table(
@@ -50,7 +54,7 @@ public class Seat {
 
     public void hold(String userId, LocalDateTime now, Duration ttl) {
         if (!isHoldable(now)) {
-            throw new SeatNotAvailableException("점유할 수 없는 좌석입니다: " + status);
+            throw new BusinessException(SEAT_NOT_AVAILABLE);
         }
         this.status = SeatStatus.HELD;
         this.heldBy = userId;
@@ -78,7 +82,7 @@ public class Seat {
 
     private void requireHeldBy(String userId) {
         if (status != SeatStatus.HELD || !userId.equals(heldBy)) {
-            throw new SeatNotAvailableException("점유자만 처리할 수 있습니다");
+            throw new BusinessException(SEAT_NOT_HELD_BY_USER);
         }
     }
 }
