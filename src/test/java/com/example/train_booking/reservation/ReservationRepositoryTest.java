@@ -21,6 +21,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @Tag("integration")
 @DataJpaTest(properties = "spring.jpa.hibernate.ddl-auto=create")
+// 현재 버전에서 없어도 되는 어노테이션이나 유지 (h2 디비를 사용하지 않게 하는 옵션)
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import(TestcontainersConfiguration.class)
 public class ReservationRepositoryTest {
