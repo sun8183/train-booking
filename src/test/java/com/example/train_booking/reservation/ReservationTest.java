@@ -1,5 +1,7 @@
 package com.example.train_booking.reservation;
 
+import com.example.train_booking.common.error.BusinessException;
+import com.example.train_booking.common.error.ErrorCode;
 import com.example.train_booking.reservation.domain.Reservation;
 import com.example.train_booking.reservation.domain.ReservationStatus;
 import org.junit.jupiter.api.DisplayName;
@@ -75,21 +77,24 @@ public class ReservationTest {
         @DisplayName("좌석이 5개 이상이면 점유할 수 없다")
         void moreThanFourSeatsRejected() {
             assertThatThrownBy(() -> Reservation.hold("user-1", 1L, List.of(1L, 2L, 3L, 4L, 5L), now, TTL))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_LIMIT_EXCEEDED));
         }
 
         @Test
         @DisplayName("좌석이 없으면 점유할 수 없다")
         void emptySeatsRejected() {
             assertThatThrownBy(() -> Reservation.hold("user-1", 1L, List.of(), now, TTL))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SEAT_REQUEST));
         }
 
         @Test
         @DisplayName("같은 좌석을 중복해서 점유할 수 없다")
         void duplicateSeatsRejected() {
             assertThatThrownBy(() -> Reservation.hold("user-1", 1L, List.of(1L, 1L), now, TTL))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_SEAT_REQUEST));
         }
 
         @Test
@@ -124,7 +129,8 @@ public class ReservationTest {
             Reservation reservation = heldReservation();
 
             assertThatThrownBy(() -> reservation.startPayment(now.plus(TTL)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.RESERVATION_EXPIRED));
         }
 
         @Test
@@ -133,7 +139,8 @@ public class ReservationTest {
             Reservation reservation = payingReservation();
 
             assertThatThrownBy(() -> reservation.startPayment(now.plusMinutes(1)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
 
         @Test
@@ -143,7 +150,8 @@ public class ReservationTest {
             reservation.expire(now.plus(TTL));
 
             assertThatThrownBy(() -> reservation.startPayment(now.plus(TTL)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
     }
 
@@ -207,7 +215,8 @@ public class ReservationTest {
             Reservation reservation = heldReservation();
 
             assertThatThrownBy(reservation::confirm)
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
     }
 
@@ -231,7 +240,8 @@ public class ReservationTest {
             Reservation reservation = heldReservation();
 
             assertThatThrownBy(() -> reservation.expire(now.plusMinutes(4)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
 
         @Test
@@ -240,7 +250,8 @@ public class ReservationTest {
             Reservation reservation = payingReservation();
 
             assertThatThrownBy(() -> reservation.expire(now.plusHours(1)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.PAYING);
         }
 
@@ -250,7 +261,8 @@ public class ReservationTest {
             Reservation reservation = unknownReservation();
 
             assertThatThrownBy(() -> reservation.expire(now.plusHours(1)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
             assertThat(reservation.getStatus()).isEqualTo(ReservationStatus.UNKNOWN);
         }
     }
@@ -275,7 +287,8 @@ public class ReservationTest {
             Reservation reservation = payingReservation();
 
             assertThatThrownBy(reservation::cancelHold)
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
 
         @Test
@@ -284,7 +297,8 @@ public class ReservationTest {
             Reservation reservation = unknownReservation();
 
             assertThatThrownBy(reservation::cancelHold)
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
     }
 
@@ -299,9 +313,11 @@ public class ReservationTest {
             reservation.confirm();
 
             assertThatThrownBy(reservation::fail)
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
             assertThatThrownBy(reservation::cancelHold)
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
         }
     }
 

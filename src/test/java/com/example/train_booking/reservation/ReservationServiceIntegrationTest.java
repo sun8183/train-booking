@@ -106,7 +106,8 @@ public class ReservationServiceIntegrationTest {
             service.hold("user-1", 1L, List.of("1A", "1B", "1C"), now);    // 3석 보유
 
             assertThatThrownBy(() -> service.hold("user-1", 1L, List.of("1D", "1E"), now))
-                    .isInstanceOf(IllegalStateException.class);             // 3 + 2 = 5석
+                    .isInstanceOfSatisfying(BusinessException.class,        // 3 + 2 = 5석
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_LIMIT_EXCEEDED));
 
             Seat d = seatRepository.findByScheduleIdAndSeatNo(1L, "1D").orElseThrow();
             assertThat(d.getStatus()).isEqualTo(SeatStatus.AVAILABLE);
@@ -145,7 +146,8 @@ public class ReservationServiceIntegrationTest {
             seatRepository.save(Seat.create(1L, "1A"));
 
             assertThatThrownBy(() -> service.hold("user-1", 1L, List.of("1A", "1A"), now))
-                    .isInstanceOf(RuntimeException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,        // 두 번째 hold에서 이미 HELD 상태
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_AVAILABLE));
 
             Seat seat = seatRepository.findByScheduleIdAndSeatNo(1L, "1A").orElseThrow();
             assertThat(seat.getStatus()).isEqualTo(SeatStatus.AVAILABLE);
@@ -203,7 +205,8 @@ public class ReservationServiceIntegrationTest {
             Reservation reservation = holdTwoSeats();
 
             assertThatThrownBy(() -> service.pay(reservation.getId(), "user-2", now.plusMinutes(1)))
-                    .isInstanceOf(IllegalArgumentException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.NOT_RESERVATION_OWNER));
 
             verify(paymentGateway, never()).pay(any());
             assertThat(statusOf(reservation.getId())).isEqualTo(ReservationStatus.HELD);
@@ -215,7 +218,8 @@ public class ReservationServiceIntegrationTest {
             Reservation reservation = holdTwoSeats();
 
             assertThatThrownBy(() -> service.pay(reservation.getId(), "user-1", now.plus(TTL)))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.RESERVATION_EXPIRED));
 
             verify(paymentGateway, never()).pay(any());
             assertThat(statusOf(reservation.getId())).isEqualTo(ReservationStatus.HELD);
@@ -229,7 +233,8 @@ public class ReservationServiceIntegrationTest {
             service.pay(r.getId(), "user-1", now);
 
             assertThatThrownBy(() -> service.pay(r.getId(), "user-1", now))
-                    .isInstanceOf(IllegalStateException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INVALID_RESERVATION_STATUS));
 
             verify(paymentGateway, times(1)).pay(any());          // PG는 한 번만
             assertThat(statusOf(r.getId())).isEqualTo(ReservationStatus.CONFIRMED);

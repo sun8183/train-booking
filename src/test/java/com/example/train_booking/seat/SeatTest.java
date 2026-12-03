@@ -1,7 +1,8 @@
 package com.example.train_booking.seat;
 
+import com.example.train_booking.common.error.BusinessException;
+import com.example.train_booking.common.error.ErrorCode;
 import com.example.train_booking.seat.domain.Seat;
-import com.example.train_booking.seat.domain.SeatNotAvailableException;
 import com.example.train_booking.seat.domain.SeatStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -86,7 +87,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.hold("user-2", now.plusMinutes(1), TTL))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_AVAILABLE));
         }
 
         @Test
@@ -114,7 +116,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.hold("user-2", now.plusHours(1), TTL))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_AVAILABLE));
         }
 
         @Test
@@ -126,7 +129,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.hold("user-2", now.plusMinutes(4).plusSeconds(59), TTL))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_AVAILABLE));
         }
 
         @Test
@@ -171,7 +175,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.sell("user-2"))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_HELD_BY_USER));
             assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD);
         }
     }
@@ -205,7 +210,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.release("user-2"))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_HELD_BY_USER));
             assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD);
         }
 
@@ -219,7 +225,8 @@ class SeatTest {
 
             // when & then
             assertThatThrownBy(() -> seat.release("user-1"))
-                    .isInstanceOf(SeatNotAvailableException.class);
+                    .isInstanceOfSatisfying(BusinessException.class,
+                            e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SEAT_NOT_HELD_BY_USER));
             assertThat(seat.getStatus()).isEqualTo(SeatStatus.SOLD);
         }
     }
