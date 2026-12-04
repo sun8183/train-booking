@@ -73,6 +73,16 @@ class ReservationApiTest {
                                     """))
                     .andExpect(status().isBadRequest());
         }
+
+        @Test
+        @DisplayName("좌석 목록이 null 이면 400 Bad Request (REQUEST 검증)")
+        void emptySeatNosReturnsBadRequest() throws Exception {
+            mockMvc.perform(post("/api/schedules/1/reservations")
+                            .header("X-User-Id", "user-1")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            )
+                    .andExpect(status().isBadRequest());
+        }
     }
 
     @Nested
