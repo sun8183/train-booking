@@ -2,6 +2,7 @@ package com.example.train_booking.reservation.api;
 
 import com.example.train_booking.reservation.application.ReservationService;
 import com.example.train_booking.reservation.domain.ReservationStatus;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
@@ -19,7 +20,7 @@ public class ReservationController {
     @ResponseStatus(HttpStatus.CREATED)
     public HoldResponse hold(@PathVariable Long scheduleId,
                              @RequestHeader("X-User-Id") String userId,
-                             @RequestBody HoldRequest request) {
+                             @RequestBody @Valid HoldRequest request) {
         return HoldResponse.from(
                 reservationService.hold(userId, scheduleId, request.seatNos(), LocalDateTime.now()));
     }
